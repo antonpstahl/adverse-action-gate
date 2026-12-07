@@ -37,7 +37,7 @@ Every LLM call is cached in `cache/llm/`; with `AA_GATE_OFFLINE=1` an uncached c
 
 ## Figures
 
-`docs/architecture.svg`: the architecture in three layers: the assistant and its gate, the deterministic core, and the evaluation. `docs/dialog_flow.svg`: one dialog turn as a UML sequence diagram, with a verified example from pilot 6 (applicant 191). Both are drawn in TikZ for the working paper of 8 November 2026.
+`docs/architecture.svg`: the architecture in three layers: the assistant and its gate, the deterministic core, and the evaluation. `docs/dialog_flow.svg`: one dialog turn as a UML sequence diagram, with a verified example from pilot 8 (EBM applicant 25176). Both are drawn in TikZ for the working paper (8 November 2026, revised 7 December).
 
 ## Data
 
