@@ -34,10 +34,10 @@ READER_SYSTEM = f"""You read a text that a bank's assistant wrote to a customer 
 limit was declined by the bank's credit model: the adverse-action notice or an answer to the customer's question. \
 Split the text into its sentences, each quoted exactly as written, and decide for each sentence:
 - no_claim: it states nothing about the customer's decision, the model or the data (a greeting, an offer of help, \
-advice without a stated effect, a sentence that only names the comparison group of customers approved just inside \
-the approval line, or a caveat: that figures are the model's estimates, how an estimate is made (each month paid at \
-the six-month average, nothing else changing), that approval is not guaranteed, or what the assistant or its tools \
-cannot tell).
+advice without a stated effect, a sentence that only names the comparison group of similar customers approved \
+just inside the approval line, or a caveat: that figures are the model's estimates, how an estimate is made (each \
+month paid at the six-month average, nothing else changing), that approval is not guaranteed, or what the assistant \
+or its tools cannot tell).
 - claims: everything it states about the decision, the model or the data can be written as the queries below. Write \
 one query per claim.
 - unmappable: it states something about the decision, the model or the data that no query can express (for example \
@@ -74,9 +74,9 @@ raised the risk.
 - compare: block counted more against the customer than other_block.
 - measure: feature (a feature or a factor) and at least one of value and reference_value (each with decimals), \
 direction and status. Money (balances, payments, credit limit): value is the customer's amount, for a factor the \
-six-month average; reference_value is the average of customers approved just inside the approval line; direction \
-says whether the customer's amount is higher or lower. One month's payment status: status is the kind of month \
-(card not used, paid in full, paid on time, late); value is the months late, 0 if not late; reference_value is the \
+six-month average; reference_value is the average of similar customers approved just inside the approval line; \
+direction says whether the customer's amount is higher or lower. One month's payment status: status is the kind of \
+month (card not used, paid in full, paid on time, late); value is the months late, 0 if not late; reference_value is the \
 share of those approved customers who were late that month; direction says whether the customer was later. The \
 factor payment history: value is the number of late months out of six; reference_value is the approved customers' \
 average number of late months; direction says whether the customer had more. Being on time or not late is 0 \

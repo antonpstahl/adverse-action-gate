@@ -53,3 +53,14 @@ def cuts(model, feature: str) -> np.ndarray:
         trees = model.get_booster().trees_to_dataframe()
         return np.unique(trees.loc[trees.Feature == feature, "Split"].to_numpy(float))
     return np.asarray(model.bins_[list(model.feature_names_in_).index(feature)][0], dtype=float)
+
+
+def leaves(model, X: pd.DataFrame) -> np.ndarray:
+    """The leaf each row reaches in every tree of XGBoost, or its bin in every term of the EBM: without interactions,
+    a term is a tree on one feature whose leaves are its bins (a value on a cut point falls in the upper bin, as in
+    interpret). A model with neither, the tests' logistic regression, puts every row in one leaf."""
+    if isinstance(model, XGBClassifier):
+        return model.apply(X).astype(int)
+    if hasattr(model, "bins_"):
+        return np.column_stack([np.searchsorted(cuts(model, f), X[f], side="right") for f in model.feature_names_in_])
+    return np.zeros((len(X), 1), dtype=int)

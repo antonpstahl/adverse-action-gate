@@ -8,8 +8,8 @@ A checked assistant for adverse-action reasons. An LLM answers a declined applic
 |---|---|
 | `src/aa_gate/settings.py` | Seeds, approval rate, blocks, monotone constraints, models, the scorer, prices, paths |
 | `src/aa_gate/data.py` | Load TaiwanCredit without SEX, MARRIAGE, AGE, EDUCATION; split; kinds of payment status |
-| `src/aa_gate/model.py` | Fit the constrained EBM and XGBoost; risk, log-odds, cutoff, cut points |
-| `src/aa_gate/reference.py` | Reg B reference groups (methods 1 and 2), exact block Shapley, principal reasons |
+| `src/aa_gate/model.py` | Fit the constrained EBM and XGBoost; risk, log-odds, cutoff, cut points, leaves |
+| `src/aa_gate/reference.py` | Reg B reference groups (method 1 weighted by leaf proximity, method 2), exact block Shapley, principal reasons |
 | `src/aa_gate/actions.py` | Customer actions as consistent feature changes |
 | `src/aa_gate/queries.py` | The bank (model, cutoff, groups), the exact least action, the seven query types, their fields (QUERY) and their verdicts |
 | `src/aa_gate/writer.py` | The writer with tools: the notice, then the answers |
@@ -26,11 +26,11 @@ A checked assistant for adverse-action reasons. An LLM answers a declined applic
 ```
 uv sync
 uv run pytest
-uv run python -m aa_gate.run --kind ebm --start 0 --n 10 --out pilot6    # pilot 6: the first ten declined applicants,
-uv run python -m aa_gate.run --kind xgb --start 0 --n 10 --out pilot6    # one run per model, both conditions
-uv run python -m aa_gate.reading --run pilot6 --kind ebm                 # the scorer reads every answer; the check page,
-uv run python -m aa_gate.reading --run pilot6 --kind xgb                 # one per model
-uv run python -m aa_gate.evaluate --run pilot6 --kind ebm xgb            # every table: rates, intervals, the difference, the counterfactual test
+uv run python -m aa_gate.run --kind ebm --start 0 --n 10 --out pilot8 --batch    # pilot 8: the first ten declined applicants,
+uv run python -m aa_gate.run --kind xgb --start 0 --n 10 --out pilot8 --batch    # one run per model, both conditions, batched
+uv run python -m aa_gate.reading --run pilot8 --kind ebm                         # the scorer reads every answer; the check page,
+uv run python -m aa_gate.reading --run pilot8 --kind xgb                         # one per model
+uv run python -m aa_gate.evaluate --run pilot8 --kind ebm xgb                    # every table: rates, intervals, the difference, the counterfactual test
 ```
 
 Every LLM call is cached in `cache/llm/`; with `AA_GATE_OFFLINE=1` an uncached call raises instead of calling the API. Fitted models are cached in `cache/models/`; delete them after changing a setting.

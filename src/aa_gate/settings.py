@@ -10,8 +10,8 @@ RESULTS = ROOT / "results"
 SEED = 7
 TEST_SHARE = 0.3
 APPROVAL_RATE = 0.75  # share of training applicants approved; this fixes the cutoff on the predicted risk
-BAND = 0.05  # Reg B method 1 until Sudjianto's weighting can be used: approved applicants in the 5 points of
-# the risk ranking just below the cutoff, i.e. "at or slightly above the minimum passing score" (decision 5)
+BAND = 0.05  # Reg B method 1: approved applicants in the 5 points of the risk ranking just below the cutoff, i.e.
+# "at or slightly above the minimum passing score" (decision 5), weighted by leaf proximity (decision 61)
 N_REF = 1000  # rows drawn once (SEED) from each reference group
 MAX_REASONS = 4  # Reg B comment 9(b)(2)-1
 N_CHECK = 15  # answers per model that Anton reads blind to check the scorer, half where the conditions differ

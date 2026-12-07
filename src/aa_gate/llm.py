@@ -88,7 +88,7 @@ def batch_claude(requests: dict[str, dict]) -> None:
             raise RuntimeError(f"truncated answer for request {result.custom_id}")
         (CACHE / "llm" / f"{result.custom_id}.json").write_text(json.dumps(response))
         SPENT[0] += 0.5 * price(response)
-    sent.unlink()
+    sent.unlink(missing_ok=True)  # a run of the other model may have sent the same request and ended first
     if failed:
         raise RuntimeError(f"{len(failed)} of {len(requests)} requests in batch {batch.id} did not succeed, for "
                            f"example {failed[:3]}; run again to send them anew")

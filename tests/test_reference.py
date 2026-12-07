@@ -9,8 +9,8 @@ from sklearn.ensemble import GradientBoostingClassifier
 
 from aa_gate import actions
 from aa_gate.model import logit, risk
-from aa_gate.queries import build, shortfalls
-from aa_gate.reference import reasons, shapley
+from aa_gate.queries import build, shortfalls, weights
+from aa_gate.reference import proximity, reasons, shapley
 from aa_gate.settings import APPROVAL_RATE, BAND, BILLS, BLOCKS, FEATURES, MAX_REASONS, PAYMENTS, STATUS
 
 
@@ -22,6 +22,18 @@ def test_shapley_of_a_linear_model_is_coefficient_times_difference_from_the_refe
     for ref in bank.refs.values():
         expected = pd.Series({b: float((coef[c] * (x[c] - ref[c].mean())).sum()) for b, c in BLOCKS.items()})
         assert np.allclose(shapley(bank.model, x, ref), expected, atol=1e-8)
+    w = np.random.default_rng(0).dirichlet(np.ones(len(ref)))  # weighted: the difference from the weighted mean
+    expected = pd.Series({b: float((coef[c] * (x[c] - w @ ref[c])).sum()) for b, c in BLOCKS.items()})
+    assert np.allclose(shapley(bank.model, x, ref, w), expected, atol=1e-8)
+
+
+def test_leaf_proximity_counts_a_shared_leaf_by_the_inverse_number_of_its_training_rows():
+    """Two trees, six training rows, the first three of them the reference group; the applicant reaches leaf 0 of
+    tree 1 (training rows 0, 1, 3, 5) and leaf 1 of tree 2 (rows 1, 2). Proximities: row 0 (1/4 + 0)/2 = 1/8, row 1
+    (1/4 + 1/2)/2 = 3/8, row 2 (0 + 1/2)/2 = 1/4; normalized 1/6, 1/2, 1/3. Rows 0 and 2 share one leaf each, but
+    row 2's leaf holds half as many training rows, so it weighs twice as much."""
+    train = np.array([[0, 0], [0, 1], [1, 1], [0, 2], [1, 2], [0, 2]])
+    assert np.allclose(proximity(np.array([0, 1]), train[:3], train), [1 / 6, 1 / 2, 1 / 3])
 
 
 def test_shapley_matches_the_average_over_all_orders_for_a_model_with_interactions(bank):
@@ -48,18 +60,24 @@ def test_shapley_matches_the_average_over_all_orders_for_a_model_with_interactio
 
 @pytest.mark.parametrize("kind", ["ebm", "xgb"])
 def test_changing_one_block_changes_its_shortfall_alone(kind):
-    """Both models add up over the blocks, which the counterfactual test (decision 59) rests on: setting one block of a
-    declined applicant to a reference row's values changes that block's shortfall by exactly the change in the
-    applicant's log-odds and leaves the other three as they were, under both methods (XGBoost computes in float32)."""
+    """Both models add up over the blocks, which the counterfactual test (decision 59) rests on: with the reference
+    rows and their weights held fixed, setting one block of a declined applicant to a reference row's values changes
+    that block's shortfall by exactly the change in the applicant's log-odds and leaves the other three as they were,
+    under both methods (XGBoost computes in float32). Method 1's weights sum to one, and the shortfalls add up to the
+    gap to the weighted mean log-odds."""
     real = build(kind)
     x, r = real.declined.iloc[0], real.refs[1].iloc[0]
     for m in (1, 2):
+        ref, w = real.refs[m], weights(real, x, m)
         before = shortfalls(real, x, m)
+        assert np.isclose(before.sum(), logit(real.model, x.to_frame().T)[0] - np.average(logit(real.model, ref),
+                                                                                           weights=w), atol=1e-5)
         for b, cols in BLOCKS.items():
             xb = x.where(~x.index.isin(cols), r)
-            after, change = shortfalls(real, xb, m), np.diff(logit(real.model, pd.DataFrame([x, xb])))[0]
+            after, change = shapley(real.model, xb, ref, w), np.diff(logit(real.model, pd.DataFrame([x, xb])))[0]
             assert np.allclose(after.drop(b), before.drop(b), rtol=0, atol=1e-6)
             assert np.isclose(after[b] - before[b], change, rtol=0, atol=1e-6)
+    assert np.isclose(weights(real, x, 1).sum(), 1) and weights(real, x, 2) is None
 
 
 def test_method_1_holds_the_approved_applicants_just_inside_the_cutoff(bank, train):

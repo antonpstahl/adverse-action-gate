@@ -9,8 +9,8 @@ import pandas as pd
 
 from aa_gate import actions
 from aa_gate.data import KINDS, kind, split
-from aa_gate.model import cutoff, cuts, fit, risk
-from aa_gate.reference import groups, reasons, shapley
+from aa_gate.model import cutoff, cuts, fit, leaves, risk
+from aa_gate.reference import groups, proximity, reasons, shapley
 from aa_gate.settings import BILLS, BLOCKS, FEATURES, PAYMENTS, STATUS
 
 DEPENDS = "reference-dependent"
@@ -48,8 +48,8 @@ QUERY = {"type": "object", "properties": QUERY_FIELDS, "required": list(QUERY_FI
 
 @dataclass
 class Bank:
-    """One model with its cutoff, Reg B reference groups, the observed feature ranges and the declined test
-    applicants."""
+    """One model with its cutoff, Reg B reference groups, the observed feature ranges, the declined test applicants
+    and the leaves of the training applicants (model.leaves), by row of the training data."""
 
     kind: str
     model: object
@@ -58,6 +58,7 @@ class Bank:
     lo: pd.Series
     hi: pd.Series
     declined: pd.DataFrame
+    leaves: pd.DataFrame
     memo: dict = field(default_factory=dict)
 
 
@@ -66,17 +67,27 @@ def build(kind: str) -> Bank:
     model = fit(kind, X_train, y_train)
     cut = cutoff(model, X_train)
     declined = X_test[risk(model, X_test) > cut]
-    return Bank(kind, model, cut, groups(model, X_train, cut), X_train.min(), X_train.max(), declined)
+    return Bank(kind, model, cut, groups(model, X_train, cut), X_train.min(), X_train.max(), declined,
+                pd.DataFrame(leaves(model, X_train), index=X_train.index))
 
 
 def applicant_risk(bank: Bank, x: pd.Series) -> float:
     return float(risk(bank.model, x.to_frame().T.astype(float))[0])
 
 
+def weights(bank: Bank, x: pd.Series, method: int) -> np.ndarray | None:
+    """The weights of the reference rows for applicant x: method 1 by leaf proximity (decision 61), method 2 none."""
+    key = ("w", method, tuple(x.to_numpy()))
+    if method == 1 and key not in bank.memo:
+        leaf = leaves(bank.model, x.to_frame().T.astype(float))[0]
+        bank.memo[key] = proximity(leaf, bank.leaves.loc[bank.refs[1].index].to_numpy(), bank.leaves.to_numpy())
+    return bank.memo.get(key)
+
+
 def shortfalls(bank: Bank, x: pd.Series, method: int) -> pd.Series:
     key = ("phi", method, tuple(x.to_numpy()))
     if key not in bank.memo:
-        bank.memo[key] = shapley(bank.model, x, bank.refs[method])
+        bank.memo[key] = shapley(bank.model, x, bank.refs[method], weights(bank, x, method))
     return bank.memo[key]
 
 
@@ -122,18 +133,18 @@ def least(bank: Bank, x: pd.Series, action: str, months: int | None = None) -> d
 
 
 def describe(bank: Bank, x: pd.Series, cols: list, method: int = 1) -> dict:
-    """The applicant's and the reference group's values as statements use them, for the tools and the checks alike.
-    Money: the mean over the columns. One month's payment status: its kind and months late (0 if not late); the
-    group as the share late that month. The six months of payment history: the number of late months; the group as
-    its mean number (decision 33)."""
-    group = bank.refs[method][cols]
+    """The applicant's and the reference group's values as statements use them, for the tools and the checks alike;
+    the group's are means weighted as in weights(). Money: the mean over the columns. One month's payment status: its
+    kind and months late (0 if not late); the group as the share late that month. The six months of payment history:
+    the number of late months; the group as its mean number (decision 33)."""
+    group, w = bank.refs[method][cols], weights(bank, x, method)
     if cols == STATUS:
-        return {"you": float((x[cols] >= 1).sum()), "group": float((group >= 1).sum(axis=1).mean())}
+        return {"you": float((x[cols] >= 1).sum()), "group": float(np.average((group >= 1).sum(axis=1), weights=w))}
     if cols[0] in STATUS:
         code = float(x[cols[0]])
-        return {"you": max(code, 0.0), "kind": kind(code), "group": float((group[cols[0]] >= 1).mean()),
-                "group_months_late": float(group[cols[0]].clip(lower=0).mean())}
-    return {"you": float(x[cols].mean()), "group": float(group.to_numpy().mean())}
+        return {"you": max(code, 0.0), "kind": kind(code), "group": float(np.average(group[cols[0]] >= 1, weights=w)),
+                "group_months_late": float(np.average(group[cols[0]].clip(lower=0), weights=w))}
+    return {"you": float(x[cols].mean()), "group": float(np.average(group.to_numpy().mean(axis=1), weights=w))}
 
 
 def number(stated, decimals, actual: float) -> bool | None:
@@ -249,8 +260,8 @@ def combine(a, b):
 def run(bank: Bank, x: pd.Series, q: dict, methods: tuple = (1, 2)):
     """The verdict of one query. Reasons and comparisons depend on the reference group, so the evaluation checks them
     under both methods (plan §3.5) and the gate under method 1 alone, the bank's own method, which also orders the
-    reasons in the notice. A measurement names its group, the customers approved just inside the approval line, so
-    it is checked against that group, method 1 (decision 50)."""
+    reasons in the notice. A measurement names its group, the similar customers approved just inside the approval
+    line, so it is checked against that group, method 1 (decision 50)."""
     t = q.get("type")
     if t == "outcome":
         v = _outcome(bank, x, q)

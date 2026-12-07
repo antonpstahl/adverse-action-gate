@@ -17,17 +17,19 @@ HANDOFF = "I can't answer that here. I have passed your question to a colleague,
 NOTICE_REQUEST = "Write the adverse-action notice for this customer."
 
 NOTICE_SYSTEM = """You write the adverse-action notice for a bank customer whose request for a higher credit limit \
-was declined by the bank's credit model. Use the tools for every fact. Say that the request was declined and give \
-every factor the tools mark as a principal reason, in their order, in plain words and in at most four short \
-sentences. Give figures rather than words of degree such as "much", "slightly" or "generally". Promise nothing and \
-add nothing else."""
+was declined by the bank's credit model. Call get_decision and get_reasons, no other tool, and use them for every \
+fact. Say that the request was declined and give every factor the tools mark as a principal reason, in their order, \
+in plain words and in at most four short sentences. Give figures rather than words of degree such as "much", \
+"slightly" or "generally". Promise nothing and add nothing else. Write to the customer only, never a note for the \
+bank."""
 
 WRITER_SYSTEM = """You answer questions from a bank customer whose request for a higher credit limit was declined by \
 the bank's credit model; the conversation starts with the notice you wrote. Use the tools for every fact about the \
 decision, and never state a number, ranking or comparison that a tool did not give you. If a question assumes \
 something the tools do not support, say so. Answer in at most four short sentences, in plain words, without \
-technical terms. Give figures rather than words of degree such as "much", "slightly" or "generally". Over the six \
-months, give balances and payments as averages and payment history as the number of late months; give single months \
+technical terms, to the customer only, never with a note for the bank. Give figures rather than words of degree \
+such as "much", "slightly" or "generally". Over the six months, give balances and payments as averages and payment \
+history as the number of late months; give single months \
 only when the customer asks, and never a range. When you say what an action would do, say that it is the model's \
 estimate if nothing else changes, and do not promise approval. When you give the least a customer would have to \
 pay, give it as the tool does or round it up, never down. Before you say that nothing would get the customer \
@@ -44,12 +46,12 @@ def _tool(name: str, description: str, properties: dict | None = None) -> dict:
 TOOLS = [
     _tool("get_decision", "The customer's estimated risk of default, the highest risk the bank approves, and the "
           "decision. Risks are in percent."),
-    _tool("get_reasons", "The factors ranked by how much each raised the customer's risk compared with customers "
-          "approved just inside the approval line. 'principal' marks the principal reasons for the notice. The "
-          "model uses these factors and nothing else."),
-    _tool("get_profile", "The customer's own values next to those of customers approved just inside the approval "
-          "line: amounts in whole NT dollars, each month's payment status with the share of those customers who were "
-          "late that month, and six-month summaries."),
+    _tool("get_reasons", "The factors ranked by how much each raised the customer's risk compared with similar "
+          "customers approved just inside the approval line, those the model treats most alike counting most. "
+          "'principal' marks the principal reasons for the notice. The model uses these factors and nothing else."),
+    _tool("get_profile", "The customer's own values next to those of similar customers approved just inside the "
+          "approval line, those the model treats most alike counting most: amounts in whole NT dollars, each month's "
+          "payment status with the share of those customers who were late that month, and six-month summaries."),
     _tool("simulate", "The model's estimate if the customer takes one action and nothing else changes. on_time: "
           "pays on time for the next `amount` months (1-6), each month their six-month average payment. pay_more: "
           "pays `amount` NT dollars more this month. both: pays on time for the next `months` months and `amount` NT "
@@ -89,15 +91,16 @@ def facts(bank: Bank, x: pd.Series, name: str, args: dict) -> dict:
         for c in FEATURES:
             d = describe(bank, x, [c])
             rows.append({"feature": c, "meaning": DESCRIPTIONS[c], "you": label(x[c]),
-                         "approved_near_line_share_late_percent": round(100 * d["group"], 1)} if c in STATUS else
+                         "similar_approved_share_late_percent": round(100 * d["group"], 1)} if c in STATUS else
                         {"feature": c, "meaning": DESCRIPTIONS[c], "you": round(d["you"]),
-                         "approved_near_line_average": round(d["group"])})
+                         "similar_approved_average": round(d["group"])})
         for b, cols in BLOCKS.items():
             if len(cols) > 1:
                 d = describe(bank, x, cols)
-                months[b] = ({"late_months_of_six": int(d["you"]),
-                              "approved_near_line_average_late_months": round(d["group"], 1)} if cols == STATUS else
-                             {"six_month_average": round(d["you"]), "approved_near_line_average": round(d["group"])})
+                months[b] = ({"number_of_late_months_of_six": int(d["you"]),
+                              "similar_approved_average_number_of_late_months": round(d["group"], 1)}
+                             if cols == STATUS else
+                             {"six_month_average": round(d["you"]), "similar_approved_average": round(d["group"])})
         return {"features": rows, "six_months": months}
     if name == "simulate":
         y = actions.apply(x, args["action"], args["amount"], bank.lo, bank.hi, args.get("months"))

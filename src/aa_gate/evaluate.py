@@ -1,7 +1,7 @@
 """The metrics (plan §4) per model and condition, and pooled over the models, with 95% intervals bootstrapped over
 applicants, and the difference of the error rates with its interval; as in He & Martens 2026, no test (decision 44).
 
-    uv run python -m aa_gate.evaluate --run pilot6 --kind ebm xgb
+    uv run python -m aa_gate.evaluate --run pilot8 --kind ebm xgb
 
 The answer rate needs only the run. The error rate needs the scorer's reading (reading.py; decision 45): the gate's
 own reader never scores anything. Anton's blind check of a sample gives the scorer's agreement with a person. Writes
@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from aa_gate.gate import ANSWERED, check, stated_reasons
-from aa_gate.queries import DEPENDS, TYPES, applicant_risk, build, complete, shortfalls
+from aa_gate.queries import DEPENDS, TYPES, applicant_risk, build, complete, shortfalls, weights
 from aa_gate.reading import KEY, labels
 from aa_gate.reference import reasons
 from aa_gate.settings import BLOCKS, RESULTS, SEED
@@ -86,14 +86,15 @@ def errors(run: str, kind: str, source: str = "scores") -> pd.DataFrame:
 
 def counterfactual(run: str, kind: str, turns: pd.DataFrame) -> pd.DataFrame:
     """One row per answer the gate released and changed applicant: x with one block set to the values of a row of
-    method 1's group, drawn once per applicant (a block whose values stay is skipped). Neither reader sees the
-    applicant's data (gate.request_text), so both stored readings hold: the gate releases if its reading passes, and
-    the truth is the rule of errors() under method 1, the gate's standard. Answers false on x stay out of the rates."""
+    method 1's group, drawn once per applicant by its weight for x (a block whose values stay is skipped). Neither
+    reader sees the applicant's data (gate.request_text), so both stored readings hold: the gate releases if its
+    reading passes, and the truth is the rule of errors() under method 1, the gate's standard, with the changed
+    applicant's own weights. Answers false on x stay out of the rates."""
     bank, ref, scores, rows = _bank(kind), _bank(kind).refs[1], labels(run, kind), []
     key = pd.read_csv(RESULTS / run / "reading" / f"key_{kind}.csv").query("condition == 'gated'").set_index(KEY).item
     for t in turns[(turns.kind == kind) & (turns.exit == "released")].itertuples():
         x, notice, item = bank.declined.loc[t.applicant], t.script == -1, key[t.applicant, t.script, t.turn]
-        r = ref.iloc[random.Random(f"{SEED}-{t.applicant}").randrange(len(ref))]
+        r = ref.iloc[random.Random(f"{SEED}-{t.applicant}").choices(range(len(ref)), weights(bank, x, 1))[0]]
         assert t.rounds[-1]["draft"] == t.text
         false_on_x = False in verdicts(bank, x, t.text, scores[item], notice, (1,))[2]
         for b, cols in [(b, cols) for b, cols in BLOCKS.items() if (x[cols] != r[cols]).any()]:
@@ -103,7 +104,8 @@ def counterfactual(run: str, kind: str, turns: pd.DataFrame) -> pd.DataFrame:
             releases = covered and all(s["ok"] for s in gate) and False not in found
             types = sorted({q["type"] for s in mine for q, v in zip(s["queries"], s["verdicts"]) if v is False})
             types += ["missing reason"] if notice and truth[-1] is False else []
-            disagree = false_on_x or (wrong := False in truth) == releases  # for Anton: both readings by sentence
+            wrong = False in truth
+            disagree = false_on_x or wrong == releases  # for Anton: both readings by sentence
             by = [{s["sentence"].strip(): {"kind": s["kind"], "verdicts": s["verdicts"], "queries": [
                 {f: v for f, v in q.items() if v is not None} for q in s["queries"]]} for s in rd} for rd in (mine, gate)]
             out = [{"sentence": q, "scorer": by[0].get(q), "gate": by[1].get(q)} for q in {**by[0], **by[1]}]
