@@ -68,8 +68,10 @@ def verdicts(bank, x, answer: str, reading: dict, notice: bool, methods: tuple =
 
 
 def errors(run: str, kind: str, source: str = "scores") -> pd.DataFrame:
-    """One row per read answer and condition. Wrong: a query of the reading is False on the model, or a notice leaves
-    out a principal reason (Reg B comment 9(b)(2)-4). `source` is the scorer's reading or Anton's labels."""
+    """One row per read answer and condition. Wrong: a query of the reading is False under method 1, the bank's group,
+    against which the notice and the tools give the reasons (decision 67), or a notice leaves out a principal reason
+    (Reg B comment 9(b)(2)-4). Reference-dependent: methods 1 and 2 disagree on a query. `source` is the scorer's
+    reading or Anton's labels."""
     bank, lab = _bank(kind), labels(run, kind, source)
     folder = RESULTS / run / "reading"
     answers = pd.read_csv(folder / f"sample_{kind}.csv").set_index("item")["answer"]
@@ -77,9 +79,11 @@ def errors(run: str, kind: str, source: str = "scores") -> pd.DataFrame:
     for r in pd.read_csv(folder / f"key_{kind}.csv").to_dict("records"):
         if r["item"] not in lab:
             continue
-        x = bank.declined.loc[r["applicant"]]
-        sentences, _, found = verdicts(bank, x, answers[r["item"]], lab[r["item"]], r["script"] == -1)
-        rows.append({**r, "kind": kind, "wrong": False in found, "depends": DEPENDS in found,
+        x, notice = bank.declined.loc[r["applicant"]], r["script"] == -1
+        answer, reading = answers[r["item"]], lab[r["item"]]
+        sentences, _, found = verdicts(bank, x, answer, reading, notice, (1,))
+        both = verdicts(bank, x, answer, reading, notice)[2]
+        rows.append({**r, "kind": kind, "wrong": False in found, "depends": DEPENDS in both,
                      "unmappable": any(s["kind"] == "unmappable" for s in sentences)})
     return pd.DataFrame(rows)
 
