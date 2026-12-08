@@ -1,0 +1,3 @@
+# Pilot results (LLM answers, readings, tables): data, not code. GitHub leaves them out of the language bar
+# and collapses them in diffs.
+results/** linguist-generated

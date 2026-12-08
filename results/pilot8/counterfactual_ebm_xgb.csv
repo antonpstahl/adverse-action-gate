@@ -1,0 +1,43 @@
+kind,measure,group,count,share,lo,hi,n
+ebm,false before the change,all,0,0.0,0.0,0.0,494
+ebm,released though false,all,2,0.0056179775280898875,0.0,0.012989562793227702,356
+ebm,blocked though true,all,4,0.028985507246376812,0.0,0.0703125,138
+ebm,released though false,outcome,0,0.0,0.0,0.0,87
+ebm,released though false,action,0,0.0,0.0,0.0,61
+ebm,released though false,least,0,0.0,0.0,0.0,53
+ebm,released though false,reason,2,0.015151515151515152,0.0,0.03488372093023256,132
+ebm,released though false,compare,0,0.0,0.0,0.0,10
+ebm,released though false,measure,0,0.0,0.0,0.0,84
+ebm,released though false,missing reason,0,0.0,0.0,0.0,5
+ebm,released though false,approved,0,0.0,0.0,0.0,63
+ebm,blocked though true,approved,0,0.0,0.0,0.0,2
+ebm,released though false,declined,2,0.006825938566552901,0.0,0.015197857316213434,293
+ebm,blocked though true,declined,4,0.029411764705882353,0.0,0.07207207207207207,136
+xgb,false before the change,all,0,0.0,0.0,0.0,481
+xgb,released though false,all,4,0.011049723756906077,0.002355072463768119,0.023076923076923078,362
+xgb,blocked though true,all,12,0.10084033613445378,0.015258630511564316,0.20472925003227052,119
+xgb,released though false,outcome,0,0.0,0.0,0.0,105
+xgb,released though false,action,0,0.0,0.0,0.0,55
+xgb,released though false,least,2,0.05555555555555555,0.0,0.17647058823529413,36
+xgb,released though false,reason,2,0.013157894736842105,0.0,0.028413149350649328,152
+xgb,released though false,compare,0,0.0,0.0,0.0,10
+xgb,released though false,measure,0,0.0,0.0,0.0,82
+xgb,released though false,missing reason,0,0.0,0.0,0.0,8
+xgb,released though false,approved,2,0.014598540145985401,0.0,0.045121326042378625,137
+xgb,blocked though true,approved,6,0.1875,0.0,0.3751994680851053,32
+xgb,released though false,declined,2,0.008888888888888889,0.0,0.0204981803958914,225
+xgb,blocked though true,declined,6,0.06896551724137931,0.0,0.1643878966533726,87
+both,false before the change,all,0,0.0,0.0,0.0,975
+both,released though false,all,6,0.008356545961002786,0.0027063599458728013,0.015648202381948507,718
+both,blocked though true,all,16,0.0622568093385214,0.0179792336343691,0.1220494981066298,257
+both,released though false,outcome,0,0.0,0.0,0.0,192
+both,released though false,action,0,0.0,0.0,0.0,116
+both,released though false,least,2,0.02247191011235955,0.0,0.07319331526648587,89
+both,released though false,reason,4,0.014084507042253521,0.003471921856978085,0.02682250221043323,284
+both,released though false,compare,0,0.0,0.0,0.0,20
+both,released though false,measure,0,0.0,0.0,0.0,166
+both,released though false,missing reason,0,0.0,0.0,0.0,13
+both,released though false,approved,2,0.01,0.0,0.03076923076923077,200
+both,blocked though true,approved,6,0.17647058823529413,0.0,0.36363636363636365,34
+both,released though false,declined,4,0.007722007722007722,0.001876172607879925,0.015151515151515152,518
+both,blocked though true,declined,10,0.04484304932735426,0.012926907556859869,0.09166968599033815,223
